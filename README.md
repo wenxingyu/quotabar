@@ -2,11 +2,11 @@
 
 在 VS Code 右下角查看 GLM、MiniMax 套餐余量或 DeepSeek 账户余额。鼠标悬停可查看明细和当前工作区最近一次 Claude Code 会话的用量。
 
-[下载 v0.2.4 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.2.4/glm-quota-statusbar-0.2.4.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
+[下载 v0.3.2 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.3.2/glm-quota-statusbar-0.3.2.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
 
 | 服务商 | 状态栏示例 | 悬浮卡片 |
 | --- | --- | --- |
-| GLM / Z.AI | `GLM 47% · 59%` | 5 小时、每周剩余比例和重置时间。国内站余额可在齿轮菜单查看 |
+| GLM / Z.AI | `GLM 47% · 59%` | 5 小时、每周剩余比例和重置时间。国内站余额可悬停查看标题图标提示 |
 | MiniMax | `MM 82% · 65%` | 5 小时、每周剩余比例和重置时间 |
 | DeepSeek | `DS ¥128.56` | 可用余额、充值余额和赠送余额 |
 
@@ -16,19 +16,21 @@
 
 需要 VS Code 1.75 或更高版本。安装 VSIX 无需单独安装 Node.js 或 npm。
 
-1. 从上方链接下载 `glm-quota-statusbar-0.2.4.vsix`。私有仓库需要先登录有访问权限的 GitHub 账号。
+1. 从上方链接下载 `glm-quota-statusbar-0.3.2.vsix`。私有仓库需要先登录有访问权限的 GitHub 账号。
 2. 在 VS Code 打开扩展面板，点击右上角的 **…**，选择 **从 VSIX 安装…**（Install from VSIX…），选中下载的文件。
 3. 如果 VS Code 提示重启扩展，点击 **Restart Extensions**。右下角出现配额或余额即表示查询成功。
 
 也可以在安装包所在目录执行以下命令。
 
 ```sh
-code --install-extension ./glm-quota-statusbar-0.2.4.vsix
+code --install-extension ./glm-quota-statusbar-0.3.2.vsix
 ```
 
 ## 配置与使用
 
-已在 Claude Code 中配置下列服务商的用户，通常只需点击状态栏刷新。插件默认读取用户主目录下的 `~/.claude/settings.json`，Windows 上对应 `%USERPROFILE%\.claude\settings.json`。
+已在 Claude Code 中配置下列服务商的用户，通常只需点击状态栏刷新。插件优先使用扩展进程可见的环境变量，配置文件默认是 `~/.claude/settings.json`，Windows 上对应 `%USERPROFILE%\.claude\settings.json`。
+
+如果设置了 `CLAUDE_CONFIG_DIR`，插件会从该目录读取 `settings.json` 和 `projects/` 会话日志。终端中单独启动的 Claude Code 会话传入的 `--settings` 不会自动同步给 VS Code 扩展进程。
 
 以 DeepSeek 为例，配置文件中需要有如下字段。如果已有配置，请合并到现有的 `env` 对象中，保留其他设置。示例中的密钥仅为占位符。
 
@@ -41,26 +43,22 @@ code --install-extension ./glm-quota-statusbar-0.2.4.vsix
 }
 ```
 
-**只想查看另一家的额度？** 在 `~/.claude/` 下按下表保存独立配置，结构与上例相同。点击悬浮卡片右上角的齿轮，选择要查看的服务商。仅需准备实际使用的文件。
+插件采用 glm-statusline 的自动检测规则。每次刷新都优先使用扩展进程中的 `ANTHROPIC_BASE_URL`，未设置时再读取 `settings.json` 的 `env.ANTHROPIC_BASE_URL`。插件不扫描其他配置文件，也不会修改 Claude Code 的配置。
 
-| 菜单选项 | 文件名 | 基础地址的主机名示例 | 优先读取的密钥字段 |
-| --- | --- | --- | --- |
-| 自动识别 Claude Code 当前服务商 | `settings.json` | 由 `env.ANTHROPIC_BASE_URL` 决定 | 按服务商选择 |
-| GLM | `settings.json.glm` | `open.bigmodel.cn`、`api.z.ai` | `GLM_API_KEY` |
-| MiniMax | `settings.minimax` | `api.minimax.cn`、`api.minimax.io` | `MINIMAX_API_KEY` |
-| DeepSeek | `settings.json.deepseek` | `api.deepseek.com` | `DEEPSEEK_API_KEY` |
-
-插件会记住当前工作区的选择。切换视图只改变插件查询的账户，不会改写 Claude Code 配置或切换模型。选择“自动识别 Claude Code 当前服务商”即可恢复默认行为。
+| 服务商 | 支持的主机名 | 专用密钥 |
+| --- | --- | --- |
+| GLM | `bigmodel.cn`、`z.ai` 及其子域名 | `GLM_API_KEY` |
+| MiniMax | `minimaxi.com`、`minimax.cn`、`minimax.chat`、`minimax.io` 及其子域名 | `MINIMAX_API_KEY` |
+| DeepSeek | `api.deepseek.com` | `DEEPSEEK_API_KEY` |
 
 - **刷新**：单击状态栏或卡片上的刷新图标，也可以在命令面板执行 `GLM: 立即刷新配额`。
-- **切换**：在命令面板执行 `GLM: 切换配额视图`，与点击齿轮效果相同。
 - **预警**：套餐按剩余较少的窗口判断，≤ 40% 提醒，≤ 15% 标红。人民币余额低于 ¥10 提醒，低于 ¥1 标红。
 
 ## 工作原理
 
 ### 账户数据
 
-VS Code 启动完成后，插件立即查询一次，此后每 60 秒刷新。每轮只读取选中配置的 `env`。优先使用表中的专用密钥，其次依次尝试 `ANTHROPIC_AUTH_TOKEN` 和 `ANTHROPIC_API_KEY`。无法识别主机名或文件与所选服务商不匹配时，插件会停止本次网络查询。
+VS Code 启动完成后，插件立即查询一次，此后每 60 秒刷新。仅查询当前识别到的服务商。优先使用进程或配置文件中的专用密钥，再从 `ANTHROPIC_AUTH_TOKEN` 和 `ANTHROPIC_API_KEY` 中选择，优先采用进程新提供的值。地址缺失、协议或域名不受支持时跳过查询。切换服务商或国内外站点时，不复用其他站点的通用密钥。
 
 基础地址用于识别服务商和站点。插件通过 HTTPS 请求代码中指定的查询接口，单次请求超时设置为 8 秒。
 
@@ -84,7 +82,7 @@ VS Code 启动完成后，插件立即查询一次，此后每 60 秒刷新。�
 
 ## 常见问题
 
-- **状态栏显示 `--`**：悬停查看原因。检查文件名、JSON 格式、`env` 中的地址和密钥。MiniMax 独立文件名是 `settings.minimax`。
+- **状态栏显示 `--`**：悬停查看原因。检查 VS Code 启动时继承的环境变量、`settings.json` 的 JSON 格式、`env` 中的地址和密钥。
 - **有余额但下方三项为空**：账户查询与本地日志统计相互独立。打开运行过 Claude Code 的项目，确认最近会话含有用量记录。缺少有效时间样本时，生成速度仍会显示 `--`。
 - **查看刷新记录**：打开 VS Code 的“输出”面板，在下拉列表选择 `GLM Quota`。反馈问题时请勿附上密钥或完整会话日志。
 

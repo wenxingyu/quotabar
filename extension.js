@@ -1,4 +1,4 @@
-// GLM / DeepSeek / MiniMax 配额状态栏：按 settings.json 的 ANTHROPIC_BASE_URL 自动识别服务商，
+// GLM / DeepSeek / MiniMax 配额状态栏：按进程环境或 settings.json 的 ANTHROPIC_BASE_URL 自动识别服务商，
 // 60s 轮询，悬停显示双栏配额明细卡片。接口与解析逻辑同 ~/.claude/glm-statusline/*.mjs。
 const vscode = require('vscode');
 const https = require('https');
@@ -24,23 +24,61 @@ let timer = null;
 let out = null;
 
 // ── 设置读取与服务商识别（同 glm-statusline 的 detectProvider）──
-function loadSettingsEnv(file) {
+function claudeDir() {
+  return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+}
+
+function loadSettingsEnv() {
   try {
-    const p = path.join(os.homedir(), '.claude', file);
+    const p = path.join(claudeDir(), 'settings.json');
     return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''))?.env ?? {};
   } catch (e) {
     return {};
   }
 }
 
-function detectProvider(base) {
-  try {
-    const host = new URL(base).hostname.toLowerCase();
-    if (host === 'api.deepseek.com') return 'deepseek';
-    if (['minimaxi.com', 'minimax.cn', 'minimax.io', 'minimax.chat'].some((d) => host === d || host.endsWith('.' + d))) return 'minimax';
-    if (host === 'bigmodel.cn' || host.endsWith('.bigmodel.cn') || host === 'z.ai' || host.endsWith('.z.ai')) return 'glm';
-  } catch (e) { /* base 缺失或无效 */ }
+const providers = {
+  glm: { tag: 'GLM', key: 'GLM_API_KEY' },
+  minimax: { tag: 'MM', key: 'MINIMAX_API_KEY' },
+  deepseek: { tag: 'DS', key: 'DEEPSEEK_API_KEY' },
+};
+
+// 与 glm-statusline 的 auto 模式一致，服务商和站点共同确定通用密钥能否复用。
+function detectEndpoint(base) {
+  let url;
+  try { url = new URL(base); } catch { return null; }
+  if (!['http:', 'https:'].includes(url.protocol)) return null;
+  const host = url.hostname.toLowerCase();
+  const matches = domain => host === domain || host.endsWith('.' + domain);
+  if (host === 'api.deepseek.com') return { provider: 'deepseek' };
+  if (matches('minimax.io')) return { provider: 'minimax', platform: 'en' };
+  if (['minimaxi.com', 'minimax.cn', 'minimax.chat'].some(matches)) return { provider: 'minimax', platform: 'cn' };
+  if (matches('z.ai')) return { provider: 'glm', platform: 'en' };
+  if (matches('bigmodel.cn')) return { provider: 'glm', platform: 'cn' };
   return null;
+}
+
+function resolveAccount(settings, current) {
+  const base = current.ANTHROPIC_BASE_URL ?? settings.ANTHROPIC_BASE_URL;
+  const endpoint = detectEndpoint(base);
+  if (!endpoint) return { provider: null, error: '无法识别 ANTHROPIC_BASE_URL，已跳过查询' };
+  const dedicated = providers[endpoint.provider].key;
+  const explicit = current[dedicated] || settings[dedicated];
+  if (explicit) return { ...endpoint, key: explicit };
+
+  const names = ['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'];
+  const saved = names.map(name => settings[name]);
+  const override = names.map(name => current[name]).find(value => value && !saved.includes(value));
+  if (override) return { ...endpoint, key: override };
+  const key = names.map(name => current[name] ?? settings[name]).find(Boolean);
+  if (!key) return { ...endpoint, error: '未找到 ' + dedicated + ' 或通用密钥' };
+  // glm-statusline 兼容只有通用密钥的旧版国内 GLM 配置。
+  const original = settings.ANTHROPIC_BASE_URL ? detectEndpoint(settings.ANTHROPIC_BASE_URL)
+    : { provider: 'glm', platform: 'cn' };
+  if (original?.provider !== endpoint.provider || original.platform !== endpoint.platform) {
+    return { ...endpoint, error: '通用密钥与当前服务商或站点不匹配，已跳过查询' };
+  }
+  return { ...endpoint, key };
 }
 
 // ── 请求 ──
@@ -265,7 +303,7 @@ function sessionTokens() {
   let bestM = 0;
   for (const folder of folders) {
     const munged = folder.uri.fsPath.replace(/[^a-zA-Z0-9]/g, '-');
-    const dir = path.join(os.homedir(), '.claude', 'projects', munged);
+    const dir = path.join(claudeDir(), 'projects', munged);
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { continue; }
     for (const e of entries) {
@@ -308,22 +346,9 @@ function generationSpeed(samples, count = 5) {
   return recent.reduce((n, s) => n + s.tokens, 0) * 1000 / recent.reduce((n, s) => n + s.ms, 0);
 }
 
-const profiles = {
-  glm: { file: 'settings.json.glm', name: 'GLM', tag: 'GLM', key: 'GLM_API_KEY' },
-  minimax: { file: 'settings.minimax', name: 'MiniMax', tag: 'MM', key: 'MINIMAX_API_KEY' },
-  deepseek: { file: 'settings.json.deepseek', name: 'DeepSeek', tag: 'DS', key: 'DEEPSEEK_API_KEY' },
-};
-
-async function query(selected) {
-  const file = profiles[selected]?.file || 'settings.json';
-  const env = loadSettingsEnv(file);
-  const provider = detectProvider(env.ANTHROPIC_BASE_URL);
-  if (!provider || (selected && provider !== selected)) {
-    return { provider: selected, error: file + ' 缺失或服务商域名不匹配' };
-  }
-  const key = env[profiles[provider].key] || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_API_KEY;
-  if (!key) return { provider, error: file + ' 缺少 API Key' };
-  const host = new URL(env.ANTHROPIC_BASE_URL).hostname.toLowerCase();
+async function query() {
+  const { provider, platform, key, error } = resolveAccount(loadSettingsEnv(), process.env);
+  if (error) return { provider, error };
   const bearer = { Authorization: 'Bearer ' + key };
   const data = {};
   const errors = [];
@@ -340,15 +365,15 @@ async function query(selected) {
     }
   }
   if (provider === 'glm') {
-    const en = /(^|\.)z\.ai$/.test(host);
+    const en = platform === 'en';
     await Promise.all([
-      read('plan', GLM_PLAN_URL[en ? 'en' : 'cn'], parsePlan, { Authorization: key }),
+      read('plan', GLM_PLAN_URL[platform], parsePlan, { Authorization: key }),
       !en && read('balance', GLM_BALANCE_URL, parseBalance),
     ]);
   } else if (provider === 'deepseek') {
     await read('balances', DEEPSEEK_BALANCE_URL, parseDeepSeek);
   } else {
-    const base = MINIMAX_BASE[/(^|\.)minimax\.io$/.test(host) ? 'en' : 'cn'];
+    const base = MINIMAX_BASE[platform];
     await read('plan', base + '/v1/token_plan/remains', parseMiniMax);
   }
   return { provider, data, error: errors.join('，') };
@@ -460,9 +485,22 @@ function accountCells(account) {
     { title: '余额明细', value: details.flat().join(' '), account, details },
   ];
 }
+const brandImages = new Map();
+function brandImage(provider, balance) {
+  if (!Object.hasOwn(providers, provider)) return '';
+  if (!brandImages.has(provider)) {
+    const file = path.join(__dirname, 'assets', provider + '.png');
+    const content = fs.readFileSync(file).toString('base64');
+    // 悬浮提示会过滤内联 CSS，用图片对齐属性避免默认基线把图标抬高。
+    brandImages.set(provider, content);
+  }
+  const hint = balance == null ? '' : ` title="账户余额 ¥${balance.toFixed(2)}"`;
+  return `<img src="data:image/png;base64,${brandImages.get(provider)}" width="18" height="18" align="absmiddle" alt=""${hint}> `;
+}
+
 function buildTooltip() {
   const md = new vscode.MarkdownString();
-  md.isTrusted = { enabledCommands: ['glm-quota.refresh', 'glm-quota.select'] };
+  md.isTrusted = { enabledCommands: ['glm-quota.refresh'] };
   md.supportHtml = true;
   md.supportThemeIcons = true;
   const { provider, data, error } = state;
@@ -470,7 +508,7 @@ function buildTooltip() {
     ? 'DeepSeek 账户' : provider === 'glm' ? 'GLM Coding Plan' : '配额';
   const level = data?.plan?.level;
   const suffix = level && /^[a-z0-9 -]{1,16}$/i.test(level) ? ' ' + level.toUpperCase() : '';
-  md.appendMarkdown(`**${title}${suffix}**${'　'.repeat(Math.max(2, 24 - Math.round((title.length + suffix.length) * 0.55)))} [$(refresh)](command:glm-quota.refresh "立即刷新")　[$(gear)](command:glm-quota.select "切换查看的服务商")\n\n---\n\n`);
+  md.appendMarkdown(`${brandImage(provider, data?.balance)}**${title}${suffix}**${'　'.repeat(Math.max(2, 23 - Math.round((title.length + suffix.length) * 0.55)))} [$(refresh)](command:glm-quota.refresh "立即刷新")\n\n---\n\n`);
   const rows = [];
   if (provider === 'glm' || provider === 'minimax') rows.push({ cells: windows(data) });
   if (provider === 'deepseek') {
@@ -492,15 +530,15 @@ function render() {
   const danger = tight <= 15 || balanceLevel(balance) === 2 || (!balance && tight === Infinity);
   const warn = danger || tight <= 40 || balanceLevel(balance) === 1;
   item.color = warn ? new vscode.ThemeColor(danger ? 'editorError.foreground' : 'editorWarning.foreground') : undefined;
-  item.text = `$(${warn ? 'warning' : 'pulse'}) ${profiles[provider]?.tag || '配额'} ${values}`;
+  const icon = warn ? 'warning' : 'glm-quota-' + provider;
+  item.text = `$(${icon}) ${providers[provider]?.tag || '配额'} ${values}`;
   item.tooltip = buildTooltip();
 }
 
-let selected = null;
 let revision = 0;
 async function refresh() {
   const id = ++revision;
-  const result = await query(selected);
+  const result = await query();
   if (id !== revision || !item) return;
   let tokens = null;
   try { tokens = sessionTokens(); } catch { /* 工作区日志不可用 */ }
@@ -509,25 +547,7 @@ async function refresh() {
   render();
 }
 
-async function chooseProvider(context) {
-  const choices = [{ label: '自动识别 Claude Code 当前服务商', id: null, description: 'settings.json' },
-    ...Object.entries(profiles).map(([id, p]) => ({ label: p.name, id, description: p.file,
-      detail: id === 'glm' && state.provider === id && state.data?.balance != null
-        ? '账户余额 ¥' + state.data.balance.toFixed(2) : undefined }))];
-  const next = await vscode.window.showQuickPick(choices.map(c => ({
-    ...c, label: (c.id === selected ? '$(check) ' : '') + c.label,
-  })), { title: '切换配额视图', placeHolder: '仅改变当前窗口的显示，不修改 Claude Code 配置' });
-  if (!next) return;
-  selected = next.id;
-  await context.workspaceState.update('view', selected);
-  item.text = '$(sync~spin) 刷新中';
-  item.tooltip = undefined;
-  await refresh();
-}
-
 function activate(context) {
-  selected = context.workspaceState.get('view') || null;
-  if (!Object.hasOwn(profiles, selected)) selected = null;
   out = vscode.window.createOutputChannel('GLM Quota');
   item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 950);
   item.name = '配额状态';
@@ -535,7 +555,6 @@ function activate(context) {
   item.text = '$(sync~spin) 配额';
   context.subscriptions.push(item, out,
     vscode.commands.registerCommand('glm-quota.refresh', refresh),
-    vscode.commands.registerCommand('glm-quota.select', () => chooseProvider(context)),
     vscode.window.onDidChangeActiveColorTheme(render),
     { dispose: () => clearInterval(timer) });
   item.show();

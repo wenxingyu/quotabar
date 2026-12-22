@@ -1,8 +1,8 @@
 {
   "name": "glm-quota-statusbar",
   "displayName": "GLM Quota",
-  "description": "在状态栏查看 GLM、MiniMax 配额和 DeepSeek 余额，支持切换查看及会话统计",
-  "version": "0.2.4",
+  "description": "在状态栏查看 GLM、MiniMax 配额和 DeepSeek 余额，自动识别服务商并统计会话用量",
+  "version": "0.3.2",
   "publisher": "glm-local",
   "engines": {
     "vscode": "^1.75.0"
@@ -19,11 +19,31 @@
       {
         "command": "glm-quota.refresh",
         "title": "GLM: 立即刷新配额"
-      },
-      {
-        "command": "glm-quota.select",
-        "title": "GLM: 切换配额视图"
       }
-    ]
-  }
+    ],
+    "icons": {
+      "glm-quota-glm": {
+        "description": "GLM logo",
+        "default": {
+          "fontPath": "./assets/brands.ttf",
+          "fontCharacter": "\\EA01"
+        }
+      },
+      "glm-quota-deepseek": {
+        "description": "DeepSeek logo",
+        "default": {
+          "fontPath": "./assets/brands.ttf",
+          "fontCharacter": "\\EA02"
+        }
+      },
+      "glm-quota-minimax": {
+        "description": "MiniMax logo",
+        "default": {
+          "fontPath": "./assets/brands.ttf",
+          "fontCharacter": "\\EA03"
+        }
+      }
+    }
+  },
+  "icon": "assets/icon.png"
 }
