@@ -1,0 +1,29 @@
+{
+  "name": "glm-quota-statusbar",
+  "displayName": "GLM Quota",
+  "description": "在状态栏查看 GLM、MiniMax 配额和 DeepSeek 余额，支持切换查看及会话统计",
+  "version": "0.2.4",
+  "publisher": "glm-local",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "glm-quota.refresh",
+        "title": "GLM: 立即刷新配额"
+      },
+      {
+        "command": "glm-quota.select",
+        "title": "GLM: 切换配额视图"
+      }
+    ]
+  }
+}

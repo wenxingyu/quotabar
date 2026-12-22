@@ -1,0 +1,12 @@
+node_modules/
+*.vsix
+*.log
+.env
+.env.*
+.claude/
+settings.json
+settings.json.*
+settings.minimax
+.vscode/
+.DS_Store
+Thumbs.db
