@@ -2,7 +2,7 @@
   "name": "glm-quota-statusbar",
   "displayName": "GLM Quota",
   "description": "在状态栏查看 GLM、MiniMax 配额和 DeepSeek 余额，自动识别服务商并统计会话用量",
-  "version": "0.3.2",
+  "version": "0.3.10",
   "publisher": "glm-local",
   "engines": {
     "vscode": "^1.75.0"

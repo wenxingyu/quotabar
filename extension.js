@@ -215,14 +215,28 @@ function parseMiniMax(body) {
 }
 
 // 重置的具体钟点：今日显示「HH:MM」，跨天显示「M/D HH:MM」
-function fmtResetAbsolute(resetMs) {
+function fmtResetAbsolute(resetMs, nowMs) {
   const d = new Date(resetMs);
-  const now = new Date();
+  const now = new Date(nowMs);
   const p = (n) => String(n).padStart(2, '0');
   const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
   const sameDay = d.getFullYear() === now.getFullYear()
     && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
   return sameDay ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+
+// 与 glm-statusline 的 fmtCountdown 保持一致，过期后只保留重置时刻。
+function fmtReset(resetMs, nowMs) {
+  if (!resetMs || !Number.isFinite(new Date(resetMs).getTime())) return '--';
+  const absolute = fmtResetAbsolute(resetMs, nowMs) + ' 重置';
+  const seconds = Math.round((resetMs - nowMs) / 1000);
+  if (seconds <= 0) return absolute;
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor(seconds % 86400 / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  const countdown = days ? `${days}d${hours}h` : hours ? `${hours}h${minutes}m`
+    : minutes ? `${minutes}m` : '<1m';
+  return `${absolute} (${countdown})`;
 }
 
 // ── 会话 token 统计（规则同 glm-statusline v1.1.1 tokens.mjs）──
@@ -379,34 +393,57 @@ async function query() {
   return { provider, data, error: errors.join('，') };
 }
 
+const CARD_WIDTH = 348;
+
+function escapeText(text) {
+  return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function svgImage(width, height, body, alt, attrs = '') {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-family="Segoe UI, Microsoft YaHei, sans-serif">${body}</svg>`;
+  return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" width="${width}" height="${height}" alt="${escapeText(alt)}"${attrs}>`;
+}
+
 // VS Code 会按内联图片宽度之和测量悬浮框。所有数据行合成一张图。
-function chart(md, rows) {
+function chart(md, rows, light, fg) {
   if (!rows.length) return;
-  const light = [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight]
-    .includes(vscode.window.activeColorTheme.kind);
-  const fg = light ? '#18202b' : '#f3f5f8';
   const muted = light ? '#4c5562' : '#c3cad3';
+  const placeholder = light ? '#697480' : '#929ca8';
+  const divider = light ? '#dce2eb' : '#383d44';
   const track = light ? '#dce2eb' : '#414750';
-  const width = 348;
-  let total = 0;
+  const width = CARD_WIDTH;
+  // 标题行下方留 4px。所有横线共用 1px 描边，落在像素中心以免边缘模糊。
+  const horizontalRule = y => `<path d="M0 ${y + 0.5}h${width}" stroke="${divider}" stroke-width="1"/>`;
+  const ruleOffset = 3;
+  let total = 1;
   const alt = [];
   const parts = [];
   function label(x, y, value, size, color, bold, anchor = 'start') {
-    const safe = String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    if (value === '--') {
+      color = placeholder;
+      bold = false;
+    }
+    const safe = escapeText(value);
     parts.push(`<text text-anchor="${anchor}" x="${x}" y="${y}" font-size="${size}" font-weight="${bold ? 700 : 400}" fill="${color}">${safe}</text>`);
   }
-  for (const { cells, stats } of rows) {
+  for (const [index, { cells, stats, paddingTop = 0 }] of rows.entries()) {
     const height = stats ? 59 : 116;
     const col = width / cells.length;
-    if (total) {
-      parts.push(`<path d="M0 ${total + 3}h${width}" stroke="${track}"/>`);
-      total += 8;
-    }
+    const ruleY = index === 0 ? 4 : total + ruleOffset;
+    parts.push(horizontalRule(ruleY));
+    if (index > 0) total += 8;
+    total += paddingTop;
     parts.push(`<g transform="translate(0 ${total})">`);
     alt.push(...cells.map(c => [c.title, c.value, c.reset].filter(Boolean).join(' ')));
     cells.forEach(({ title, value, reset, pct, account, details }, i) => {
       const x = col * i;
-      if (i) parts.push(`<path d="M${x} 6V${height - 6}" stroke="${track}"/>`);
+      if (i) {
+        // 余额行的上边界与文字原点不同。按上下横线的内缘各留 9px。
+        const gap = 9;
+        const top = account ? ruleY + 1 - total + gap : 6;
+        const bottom = account ? height + ruleOffset - gap : height - 6;
+        parts.push(`<path d="M${x} ${top}V${bottom}" stroke="${track}"/>`);
+      }
       if (stats) {
         const start = x + (i ? 16 : 3);
         label(start, 20, title, 13, muted, false);
@@ -438,14 +475,12 @@ function chart(md, rows) {
       const bar = (length, fill) => `<rect x="${left}" y="74" width="${length}" height="7" rx="3.5" fill="${fill}"/>`;
       parts.push(bar(w, track));
       if (pct != null) parts.push(bar(w * pct / 100, color));
-      label(left, 104, reset, 13, muted, false);
+      label(left, 104, reset, 12, muted, false);
     });
     parts.push('</g>');
     total += height;
   }
-  const height = total;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-family="Segoe UI, Microsoft YaHei, sans-serif">${parts.join('')}</svg>`;
-  md.appendMarkdown(`<img src="data:image/svg+xml,${encodeURIComponent(svg)}" width="${width}" height="${height}" alt="${alt.join(' · ')}">\n\n`);
+  md.appendMarkdown(`<div>${svgImage(width, total, parts.join(''), alt.join(' · '))}</div>\n\n`);
 }
 
 function usageCells(t) {
@@ -458,12 +493,12 @@ function usageCells(t) {
   ];
 }
 
-function windows(data) {
+function windows(data, nowMs = Date.now()) {
   return [['5 小时剩余', data?.plan?.five], ['每周剩余', data?.plan?.weekly]]
     .map(([title, w]) => {
       const pct = w ? Math.round(w.remaining) : null;
       return { title, pct, value: pct == null ? '--' : pct + '%',
-        reset: w?.resetMs ? fmtResetAbsolute(w.resetMs) + ' 重置' : '--' };
+        reset: fmtReset(w?.resetMs, nowMs) };
     });
 }
 
@@ -486,19 +521,21 @@ function accountCells(account) {
   ];
 }
 const brandImages = new Map();
-function brandImage(provider, balance) {
-  if (!Object.hasOwn(providers, provider)) return '';
-  if (!brandImages.has(provider)) {
+function headerImage(provider, title, balance, fg) {
+  const hasBrand = Object.hasOwn(providers, provider);
+  if (hasBrand && !brandImages.has(provider)) {
     const file = path.join(__dirname, 'assets', provider + '.png');
     const content = fs.readFileSync(file).toString('base64');
-    // 悬浮提示会过滤内联 CSS，用图片对齐属性避免默认基线把图标抬高。
     brandImages.set(provider, content);
   }
+  // 图标和大写字母以 y=13 为中心，Segoe UI 13px 粗体的大写字母高约 10px。
+  const icon = hasBrand ? `<image href="data:image/png;base64,${brandImages.get(provider)}" x="3" y="4" width="18" height="18"/>` : '';
+  const text = `<text x="${hasBrand ? 27 : 3}" y="18" font-size="13" font-weight="700" fill="${fg}">${escapeText(title)}</text>`;
   const hint = balance == null ? '' : ` title="账户余额 ¥${balance.toFixed(2)}"`;
-  return `<img src="data:image/png;base64,${brandImages.get(provider)}" width="18" height="18" align="absmiddle" alt=""${hint}> `;
+  return svgImage(CARD_WIDTH - 20, 25, icon + text, title, ' align="absmiddle"' + hint);
 }
 
-function buildTooltip() {
+function buildTooltip(cells) {
   const md = new vscode.MarkdownString();
   md.isTrusted = { enabledCommands: ['glm-quota.refresh'] };
   md.supportHtml = true;
@@ -508,14 +545,19 @@ function buildTooltip() {
     ? 'DeepSeek 账户' : provider === 'glm' ? 'GLM Coding Plan' : '配额';
   const level = data?.plan?.level;
   const suffix = level && /^[a-z0-9 -]{1,16}$/i.test(level) ? ' ' + level.toUpperCase() : '';
-  md.appendMarkdown(`${brandImage(provider, data?.balance)}**${title}${suffix}**${'　'.repeat(Math.max(2, 23 - Math.round((title.length + suffix.length) * 0.55)))} [$(refresh)](command:glm-quota.refresh "立即刷新")\n\n---\n\n`);
+  const light = [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight]
+    .includes(vscode.window.activeColorTheme.kind);
+  const fg = light ? '#18202b' : '#f3f5f8';
+  // 两行使用 div 消除 Markdown 段距，标题下的分隔线由图表统一绘制。
+  const header = headerImage(provider, title + suffix, data?.balance, fg);
+  md.appendMarkdown(`<div>${header} <a href="command:glm-quota.refresh" title="立即刷新">$(refresh)</a></div>\n`);
   const rows = [];
-  if (provider === 'glm' || provider === 'minimax') rows.push({ cells: windows(data) });
+  if (provider === 'glm' || provider === 'minimax') rows.push({ cells, paddingTop: 6 });
   if (provider === 'deepseek') {
     for (const account of data?.balances ?? [{}]) rows.push({ cells: accountCells(account) });
   }
   rows.push({ stats: true, cells: usageCells(state.tokens) });
-  chart(md, rows);
+  chart(md, rows, light, fg);
   if (error) md.appendMarkdown('$(warning) ' + error + '\n\n');
   return md;
 }
@@ -532,7 +574,7 @@ function render() {
   item.color = warn ? new vscode.ThemeColor(danger ? 'editorError.foreground' : 'editorWarning.foreground') : undefined;
   const icon = warn ? 'warning' : 'glm-quota-' + provider;
   item.text = `$(${icon}) ${providers[provider]?.tag || '配额'} ${values}`;
-  item.tooltip = buildTooltip();
+  item.tooltip = buildTooltip(cells);
 }
 
 let revision = 0;
