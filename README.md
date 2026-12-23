@@ -4,13 +4,18 @@
 
 [下载 v0.3.2 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.3.2/glm-quota-statusbar-0.3.2.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
 
-| 服务商 | 状态栏示例 | 悬浮卡片 |
-| --- | --- | --- |
-| GLM / Z.AI | `GLM 47% · 59%` | 5 小时、每周剩余比例和重置时间。国内站余额可悬停查看标题图标提示 |
-| MiniMax | `MM 82% · 65%` | 5 小时、每周剩余比例和重置时间 |
-| DeepSeek | `DS ¥128.56` | 可用余额、充值余额和赠送余额 |
+## 实际效果
 
-两项百分比从左到右依次是 **5 小时剩余**和**每周剩余**。缺少数据时显示 `--`，实际用完的额度显示 `0%`。
+以下截图来自 VS Code 中的 GLM Quota v0.3.10。上排是状态栏，下排是鼠标悬停时显示的卡片。点击卡片可查看大图。
+
+| GLM / Z.AI | MiniMax | DeepSeek |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/glm-status.png" width="112" alt="GLM 状态栏，5 小时剩余 93%，每周剩余 57%"> | <img src="docs/screenshots/minimax-status.png" width="112" alt="MiniMax 状态栏，5 小时剩余 97%，每周剩余 91%"> | <img src="docs/screenshots/deepseek-status.png" width="112" alt="DeepSeek 状态栏，显示可用余额"> |
+| [<img src="docs/screenshots/glm.png" width="272" alt="GLM Coding Plan 的配额、重置时刻和倒计时">](docs/screenshots/glm.png) | [<img src="docs/screenshots/minimax.png" width="272" alt="MiniMax Token Plan 的配额、重置时刻和倒计时">](docs/screenshots/minimax.png) | [<img src="docs/screenshots/deepseek.png" width="272" alt="DeepSeek 账户的可用余额、充值余额和赠送余额">](docs/screenshots/deepseek.png) |
+
+- **GLM 和 MiniMax** 从左到右显示 **5 小时剩余**和**每周剩余**。重置时刻后的倒计时与 glm-statusline 一致，例如 `12:21 重置 (1h40m)`。不足一分钟显示 `(<1m)`，到期后隐藏倒计时。GLM 国内站还可将鼠标移到卡片标题上查看账户余额。
+- **DeepSeek** 在状态栏显示可用余额，卡片右侧列出充值余额和赠送余额。
+- **会话统计** 来自当前工作区的 Claude Code 日志。截图使用空白窗口，因此这三项显示 `--`。额度用完时显示 `0%`。
 
 ## 安装
 
