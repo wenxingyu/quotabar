@@ -1,8 +1,9 @@
 {
   "name": "quotabar",
   "displayName": "QuotaBar",
-  "description": "在 VS Code 状态栏查看 GLM、MiniMax 套餐余量和 DeepSeek 余额，追踪 Claude Code 会话的 Token 用量、缓存命中率与生成速度。",
-  "version": "1.0.0",
+  "description": "%description%",
+  "version": "1.1.7",
+  "l10n": "./l10n",
   "publisher": "wenxingyu",
   "license": "MIT",
   "repository": {
@@ -26,6 +27,8 @@
     "package": "npm test && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --githubBranch main"
   },
   "files": [
+    "package.nls*.json",
+    "l10n/*.json",
     "extension.js",
     "LICENSE",
     "CHANGELOG.md",
@@ -48,11 +51,29 @@
   ],
   "main": "./extension.js",
   "contributes": {
+    "configuration": {
+      "title": "QuotaBar",
+      "properties": {
+        "quotabar.deepseek.showBalance": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "%showDeepSeekBalance%"
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "quotabar.dismiss",
+        "key": "escape",
+        "when": "(quotabar.pinned || quotabar.balanceRevealed) && !editorFocus && !inputFocus && !inQuickOpen && !terminalFocus && !listFocus && !panelFocus && !sideBarFocus && !auxiliaryBarFocus && !notificationFocus && !notificationCenterVisible && !menuVisible && !dialogVisible && !statusBarFocused"
+      }
+    ],
     "commands": [
       {
         "command": "quotabar.refresh",
         "category": "QuotaBar",
-        "title": "立即刷新配额"
+        "title": "%refresh%"
       }
     ],
     "icons": {

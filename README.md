@@ -8,7 +8,7 @@
 | [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/glm.png" width="272" alt="GLM Coding Plan 的配额、重置时刻和倒计时">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/glm.png) | [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/minimax.png" width="272" alt="MiniMax Token Plan 的配额、重置时刻和倒计时">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/minimax.png) | [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/deepseek.png" width="272" alt="DeepSeek 账户的可用余额、充值余额和赠送余额">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/deepseek.png) |
 
 - **GLM 和 MiniMax** 的两个百分比从左到右分别表示 **5 小时剩余**和**每周剩余**。GLM 国内站用户还可以将鼠标移到卡片标题上查看余额。
-- **DeepSeek** 在状态栏显示可用余额，悬停可查看充值余额和赠送余额。
+- **DeepSeek** 默认在状态栏显示可用余额，在卡片中显示可用、充值和赠送金额。在 VS Code 设置中搜索 `quotabar.deepseek.showBalance` 可关闭默认显示；关闭后状态栏只显示余额状态，卡片隐藏金额。点击卡片内的眼睛可临时在状态栏和卡片中查看金额，10 秒后、窗口失焦或刷新时自动隐藏。开启默认显示时，也可点眼睛随时隐藏或重新显示金额。
 - **会话统计** 来自当前工作区的 Claude Code 日志。截图中的空白窗口没有会话数据，因此这三项显示 `--`。
 
 ## 安装
@@ -23,7 +23,9 @@ code --install-extension wenxingyu.quotabar
 
 ## 快速上手
 
-如果 Claude Code 已配置下表中的服务商，通常可以直接使用。单击状态栏即可刷新，悬停查看明细。也可以在命令面板执行 `QuotaBar: 立即刷新配额`。
+QuotaBar 跟随 VS Code 的显示语言，支持简体中文、繁体中文和英文，其他语言默认使用英文。要切换语言，请在命令面板运行 `Configure Display Language`，按提示重启 VS Code。
+
+如果 Claude Code 已配置下表中的服务商，通常可以直接使用。悬停状态栏可预览，单击将同一张卡片固定在状态栏上方，再次单击或按 Esc 关闭。也可以在命令面板执行 `QuotaBar: 立即刷新配额`。
 
 QuotaBar 通过 `ANTHROPIC_BASE_URL` 识别当前服务商。它优先读取 VS Code 扩展进程的环境变量，未设置时再读取 `~/.claude/settings.json` 的 `env` 对象。Windows 默认路径为 `%USERPROFILE%\.claude\settings.json`。
 
@@ -48,7 +50,7 @@ QuotaBar 通过 `ANTHROPIC_BASE_URL` 识别当前服务商。它优先读取 VS 
 
 ## 刷新与预警
 
-- VS Code 启动完成后立即查询，此后每 60 秒刷新一次。点击状态栏或卡片中的刷新图标可立即查询。
+- VS Code 启动完成后立即查询，此后每 60 秒刷新一次。点击卡片中的刷新图标可立即查询。
 - 套餐按两个窗口中较低的剩余比例预警，剩余不超过 40% 时提醒，不超过 15% 时标红。人民币余额低于 ¥10 时提醒，低于 ¥1 时标红。
 - 重置时间按本地时区显示。例如 `12:21 重置 (1h40m)` 表示还需等待 1 小时 40 分钟。不足一分钟显示 `(<1m)`。
 
@@ -87,4 +89,4 @@ QuotaBar 从当前工作区对应的 `~/.claude/projects/` 目录中读取最近
 
 欢迎在 [GitHub Issues](https://github.com/wenxingyu/quotabar/issues) 反馈问题。请先遮盖截图中的账户信息和密钥。
 
-QuotaBar 采用 MIT 许可证。状态栏字形来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，随包附有其 MIT 许可和图标来源说明。QuotaBar 是独立开发的扩展，各服务商品牌标识归相应权利人所有。
+QuotaBar 采用 [MIT 许可证](https://github.com/wenxingyu/quotabar/blob/main/LICENSE)。状态栏字形来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，随包附有其 MIT 许可和图标来源说明。QuotaBar 是独立开发的扩展，各服务商品牌标识归相应权利人所有。

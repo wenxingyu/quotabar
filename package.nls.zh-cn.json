@@ -1,0 +1,5 @@
+{
+  "description": "在 VS Code 状态栏查看 GLM、MiniMax 套餐余量和 DeepSeek 余额，追踪 Claude Code 会话的 Token 用量、缓存命中率与生成速度。",
+  "refresh": "立即刷新配额",
+  "showDeepSeekBalance": "默认在状态栏和配额卡片中显示 DeepSeek 金额。关闭后两处都会隐藏金额，点击眼睛图标可临时查看。"
+}

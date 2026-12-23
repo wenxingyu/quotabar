@@ -1,6 +1,7 @@
 // QuotaBar 按进程环境或 settings.json 的 ANTHROPIC_BASE_URL 自动识别服务商，
 // 60s 轮询，悬停显示双栏配额明细卡片。接口与解析逻辑同 ~/.claude/glm-statusline/*.mjs。
 const vscode = require('vscode');
+const tr = (message, ...args) => vscode.l10n.t(message, ...args);
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +10,11 @@ const crypto = require('crypto');
 const { displayName, version } = require('./package.json');
 
 const REFRESH_COMMAND = 'quotabar.refresh';
+const DETAILS_COMMAND = 'quotabar.toggleDetails';
+const BALANCE_COMMAND = 'quotabar.showBalance';
+const SHOW_BALANCE_SETTING = 'quotabar.deepseek.showBalance';
 const REFRESH_MS = 60 * 1000;
+const BALANCE_REVEAL_MS = 10 * 1000;
 const TIMEOUT_MS = 8000;
 
 const GLM_PLAN_URL = {
@@ -22,6 +27,9 @@ const MINIMAX_BASE = { cn: 'https://www.minimaxi.com', en: 'https://www.minimax.
 
 let state = {};
 let item = null;
+let balanceRevealTimer;
+let balanceHidden = false;
+let pinned = false;
 let timer = null;
 let out = null;
 
@@ -63,7 +71,7 @@ function detectEndpoint(base) {
 function resolveAccount(settings, current) {
   const base = current.ANTHROPIC_BASE_URL ?? settings.ANTHROPIC_BASE_URL;
   const endpoint = detectEndpoint(base);
-  if (!endpoint) return { provider: null, error: '无法识别 ANTHROPIC_BASE_URL，已跳过查询' };
+  if (!endpoint) return { provider: null, error: tr('Unrecognized ANTHROPIC_BASE_URL. Query skipped.') };
   const dedicated = providers[endpoint.provider].key;
   const explicit = current[dedicated] || settings[dedicated];
   if (explicit) return { ...endpoint, key: explicit };
@@ -73,17 +81,20 @@ function resolveAccount(settings, current) {
   const override = names.map(name => current[name]).find(value => value && !saved.includes(value));
   if (override) return { ...endpoint, key: override };
   const key = names.map(name => current[name] ?? settings[name]).find(Boolean);
-  if (!key) return { ...endpoint, error: '未找到 ' + dedicated + ' 或通用密钥' };
+  if (!key) return { ...endpoint, error: tr('No {0} or shared API key found', dedicated) };
   // glm-statusline 兼容只有通用密钥的旧版国内 GLM 配置。
   const original = settings.ANTHROPIC_BASE_URL ? detectEndpoint(settings.ANTHROPIC_BASE_URL)
     : { provider: 'glm', platform: 'cn' };
   if (original?.provider !== endpoint.provider || original.platform !== endpoint.platform) {
-    return { ...endpoint, error: '通用密钥与当前服务商或站点不匹配，已跳过查询' };
+    return { ...endpoint, error: tr('The shared API key does not match this provider or region. Query skipped.') };
   }
   return { ...endpoint, key };
 }
 
 // ── 请求 ──
+// 只有扩展自身生成的错误可以显示，避免输出服务商原始响应或凭据。
+class QueryError extends Error {}
+
 function getJson(url, headers) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
@@ -94,15 +105,15 @@ function getJson(url, headers) {
       res.on('data', (c) => (data += c));
       res.on('end', () => {
         if (res.statusCode === 401 || res.statusCode === 403) {
-          reject(new Error(`Key 无效 (HTTP ${res.statusCode})`));
+          reject(new QueryError(tr('API key rejected (HTTP {0})', res.statusCode)));
         } else if (res.statusCode >= 300) {
-          reject(new Error(`HTTP ${res.statusCode}`));
+          reject(new QueryError(`HTTP ${res.statusCode}`));
         } else {
           try { resolve(JSON.parse(data)); } catch (e) { reject(new Error('响应解析失败')); }
         }
       });
     });
-    req.on('timeout', () => req.destroy(new Error('查询超时')));
+    req.on('timeout', () => req.destroy(new QueryError(tr('Request timed out'))));
     req.on('error', reject);
   });
 }
@@ -201,7 +212,7 @@ function mmWindow(entry, prefix, endField, remainsField, now) {
 
 function parseMiniMax(body) {
   if (body && body.base_resp && body.base_resp.status_code != null && num(body.base_resp.status_code) !== 0) {
-    if (num(body.base_resp.status_code) === 2062) throw new Error('MiniMax 暂无生效的 Token Plan（2062）');
+    if (num(body.base_resp.status_code) === 2062) throw new QueryError(tr('No active MiniMax Token Plan (2062)'));
     throw new Error('MiniMax 接口拒绝请求');
   }
   const entries = (body && body.model_remains) || (body && body.data && body.data.model_remains);
@@ -230,7 +241,7 @@ function fmtResetAbsolute(resetMs, nowMs) {
 // 与 glm-statusline 的 fmtCountdown 保持一致，过期后只保留重置时刻。
 function fmtReset(resetMs, nowMs) {
   if (!resetMs || !Number.isFinite(new Date(resetMs).getTime())) return '--';
-  const absolute = fmtResetAbsolute(resetMs, nowMs) + ' 重置';
+  const absolute = tr('Reset {0}', fmtResetAbsolute(resetMs, nowMs));
   const seconds = Math.round((resetMs - nowMs) / 1000);
   if (seconds <= 0) return absolute;
   const days = Math.floor(seconds / 86400);
@@ -372,12 +383,8 @@ async function query() {
     try {
       data[field] = parse(await getJson(url, headers));
     } catch (e) {
-      if (e.message === 'MiniMax 暂无生效的 Token Plan（2062）') {
-        errors.push(e.message);
-        return;
-      }
-      const detail = /^(Key 无效 \(HTTP \d+\)|HTTP \d+|查询超时)$/.test(e.message) ? e.message : '查询失败';
-      errors.push((field === 'plan' ? '套餐' : '余额') + detail);
+      const detail = e instanceof QueryError ? e.message : tr('Request failed');
+      errors.push(field === 'plan' ? tr('Plan: {0}', detail) : tr('Balance: {0}', detail));
     }
   }
   if (provider === 'glm') {
@@ -392,7 +399,7 @@ async function query() {
     const base = MINIMAX_BASE[platform];
     await read('plan', base + '/v1/token_plan/remains', parseMiniMax);
   }
-  return { provider, data, error: errors.join('，') };
+  return { provider, data, error: errors.join(' · ') };
 }
 
 const CARD_WIDTH = 348;
@@ -489,14 +496,14 @@ function usageCells(t) {
   const input = t ? t.input + t.cacheRead + t.cacheCreation : 0;
   const speed = generationSpeed(t?.samples);
   return [
-    { title: '会话用量', value: t ? (t.partial ? '~' : '') + fmtTokens(t.total) : '--' },
-    { title: '缓存命中', value: input ? (t.cacheRead * 100 / input).toFixed(2) + '%' : '--' },
-    { title: '生成速度', value: speed == null ? '--' : Math.round(speed) + ' tok/s' },
+    { title: tr('Session tokens'), value: t ? (t.partial ? '~' : '') + fmtTokens(t.total) : '--' },
+    { title: tr('Cache hit rate'), value: input ? (t.cacheRead * 100 / input).toFixed(2) + '%' : '--' },
+    { title: tr('Speed'), value: speed == null ? '--' : Math.round(speed) + ' tok/s' },
   ];
 }
 
 function windows(data, nowMs = Date.now()) {
-  return [['5 小时剩余', data?.plan?.five], ['每周剩余', data?.plan?.weekly]]
+  return [[tr('5h remaining'), data?.plan?.five], [tr('Weekly remaining'), data?.plan?.weekly]]
     .map(([title, w]) => {
       const pct = w ? Math.round(w.remaining) : null;
       return { title, pct, value: pct == null ? '--' : pct + '%',
@@ -515,26 +522,46 @@ function balanceLevel(b) {
   return b.balance < 1 ? 2 : b.balance < 10 ? 1 : 0;
 }
 
-function accountCells(account) {
-  const details = [['充值', money(account, account.toppedUp ?? null)], ['赠送', money(account, account.granted ?? null)]];
+function balanceStatus(account) {
+  if (account?.balance == null) return '--';
+  return [tr('OK'), tr('Low'), tr('Critical')][balanceLevel(account)];
+}
+
+function accountCells(account, reveal = false) {
+  const amount = value => value == null ? '--' : reveal ? money(account, value) : '••••';
+  const details = [[tr('Paid'), amount(account.toppedUp)], [tr('Bonus'), amount(account.granted)]];
   return [
-    { title: '可用余额', value: money(account), account },
-    { title: '余额明细', value: details.flat().join(' '), account, details },
+    { title: reveal ? tr('Available balance') : tr('Balance status'), value: reveal ? money(account) : balanceStatus(account), account },
+    { title: tr('Breakdown'), value: details.flat().join(' '), account, details },
   ];
 }
 const brandImages = new Map();
+// PNG 的透明留白不同。标题图标按可见图形的高度对齐。
+const brandBounds = {
+  glm: { size: 90, bounds: '3 3 84 84', width: 17 },
+  minimax: { size: 32, bounds: '0 0 32 32', width: 17 },
+  deepseek: { size: 225, bounds: '0 31 224 165', width: 17 * 224 / 165 },
+};
 function headerImage(provider, title, balance, fg) {
-  const hasBrand = Object.hasOwn(providers, provider);
-  if (hasBrand && !brandImages.has(provider)) {
+  const brand = Object.hasOwn(brandBounds, provider) ? brandBounds[provider] : undefined;
+  if (brand && !brandImages.has(provider)) {
     const file = path.join(__dirname, 'assets', provider + '.png');
     const content = fs.readFileSync(file).toString('base64');
     brandImages.set(provider, content);
   }
   // 图标和大写字母以 y=13 为中心，Segoe UI 13px 粗体的大写字母高约 10px。
-  const icon = hasBrand ? `<image href="data:image/png;base64,${brandImages.get(provider)}" x="3" y="4" width="18" height="18"/>` : '';
-  const text = `<text x="${hasBrand ? 27 : 3}" y="18" font-size="13" font-weight="700" fill="${fg}">${escapeText(title)}</text>`;
-  const hint = balance == null ? '' : ` title="账户余额 ¥${balance.toFixed(2)}"`;
+  const icon = brand ? `<svg x="3" y="4.5" width="${brand.width}" height="17" viewBox="${brand.bounds}"><image href="data:image/png;base64,${brandImages.get(provider)}" width="${brand.size}" height="${brand.size}"/></svg>` : '';
+  const text = `<text x="${brand ? Math.ceil(brand.width) + 10 : 3}" y="18" font-size="13" font-weight="700" fill="${fg}">${escapeText(title)}</text>`;
+  const hint = balance == null ? '' : ` title="${escapeText(tr('Account balance'))} ¥${balance.toFixed(2)}"`;
   return svgImage(CARD_WIDTH - 20, 25, icon + text, title, ' align="absmiddle"' + hint);
+}
+
+function accountTitle() {
+  const { provider, data } = state;
+  const title = provider === 'minimax' ? 'MiniMax Token Plan' : provider === 'deepseek'
+    ? tr('DeepSeek account') : provider === 'glm' ? 'GLM Coding Plan' : tr('Quota');
+  const level = data?.plan?.level;
+  return title + (level && /^[a-z0-9 -]{1,16}$/i.test(level) ? ' ' + level.toUpperCase() : '');
 }
 
 function buildTooltip(cells) {
@@ -543,39 +570,105 @@ function buildTooltip(cells) {
   md.supportHtml = true;
   md.supportThemeIcons = true;
   const { provider, data, error } = state;
-  const title = provider === 'minimax' ? 'MiniMax Token Plan' : provider === 'deepseek'
-    ? 'DeepSeek 账户' : provider === 'glm' ? 'GLM Coding Plan' : '配额';
-  const level = data?.plan?.level;
-  const suffix = level && /^[a-z0-9 -]{1,16}$/i.test(level) ? ' ' + level.toUpperCase() : '';
   const light = [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight]
     .includes(vscode.window.activeColorTheme.kind);
   const fg = light ? '#18202b' : '#f3f5f8';
   // 两行使用 div 消除 Markdown 段距，标题下的分隔线由图表统一绘制。
-  const header = headerImage(provider, title + suffix, data?.balance, fg);
-  md.appendMarkdown(`<div>${header} <a href="command:${REFRESH_COMMAND}" title="立即刷新">$(refresh)</a></div>\n`);
+  const header = headerImage(provider, accountTitle(), data?.balance, fg);
+  md.appendMarkdown(`<div>${header} <a href="command:${REFRESH_COMMAND}" title="${escapeText(tr('Refresh now'))}">$(refresh)</a></div>\n`);
   const rows = [];
+  const showBalance = provider === 'deepseek' && balanceAmountsVisible();
   if (provider === 'glm' || provider === 'minimax') rows.push({ cells, paddingTop: 6 });
   if (provider === 'deepseek') {
-    for (const account of data?.balances ?? [{}]) rows.push({ cells: accountCells(account) });
+    for (const account of data?.balances ?? [{}]) {
+      rows.push({ cells: accountCells(account, showBalance) });
+    }
   }
   rows.push({ stats: true, cells: usageCells(state.tokens) });
   chart(md, rows, light, fg);
+  if (provider === 'deepseek' && data?.balances?.length) {
+    md.isTrusted.enabledCommands.push(BALANCE_COMMAND);
+    const control = showBalance ? '$(eye-closed) ' + tr('Hide balance') : '$(eye) ' + tr('Show balance');
+    md.appendMarkdown(`[${control}](command:${BALANCE_COMMAND})\n\n`);
+  }
   if (error) md.appendMarkdown('$(warning) ' + error + '\n\n');
   return md;
 }
 
+// VS Code 在指针按下时收起原有卡片。只在需要固定时对当前聚焦的状态栏项调用 showHover。
+async function toggleDetails() {
+  hideBalance();
+  if (pinned) {
+    return resetPin();
+  }
+  pinned = true;
+  try {
+    await vscode.commands.executeCommand('workbench.action.showHover');
+    if (pinned) await vscode.commands.executeCommand('setContext', 'quotabar.pinned', true);
+  } catch {
+    resetPin();
+  }
+}
+
+function showBalanceByDefault() {
+  return vscode.workspace.getConfiguration().get(SHOW_BALANCE_SETTING, true);
+}
+
+// 设置和眼睛按钮共用同一份可见性，让状态栏与卡片同步显示或隐藏金额。
+function balanceAmountsVisible() {
+  return balanceRevealTimer !== undefined || (showBalanceByDefault() && !balanceHidden);
+}
+
+function toggleBalance() {
+  if (!item || state.provider !== 'deepseek' || !state.data?.balances?.length) return;
+  if (showBalanceByDefault()) {
+    balanceHidden = !balanceHidden;
+    render();
+    return;
+  }
+  if (balanceRevealTimer !== undefined) return hideBalance();
+  // VS Code 不提供悬停结束事件。限时显示可避免金额一直留在下一次悬停中。
+  balanceRevealTimer = setTimeout(hideBalance, BALANCE_REVEAL_MS);
+  void vscode.commands.executeCommand('setContext', 'quotabar.balanceRevealed', true);
+  render();
+}
+
+function clearBalanceReveal() {
+  if (balanceRevealTimer === undefined) return;
+  clearTimeout(balanceRevealTimer);
+  balanceRevealTimer = undefined;
+  void vscode.commands.executeCommand('setContext', 'quotabar.balanceRevealed', false);
+}
+
+function hideBalance() {
+  if (balanceRevealTimer === undefined) return;
+  clearBalanceReveal();
+  render();
+}
+
+function resetPin() {
+  hideBalance();
+  if (!pinned) return;
+  pinned = false;
+  return vscode.commands.executeCommand('setContext', 'quotabar.pinned', false);
+}
+
 function render() {
-  if (!item || !state.updatedAt) return;
+  if (!item) return;
+  if (!state.updatedAt) return;
   const { provider, data } = state;
   const cells = provider === 'deepseek' || !provider ? [] : windows(data);
   const balance = data?.balances?.[0];
-  const values = cells.map(c => c.value).join(' · ') || (balance ? money(balance) : '--');
+  const showBalance = provider === 'deepseek' && balanceAmountsVisible();
+  const values = cells.map(c => c.value).join(' · ') ||
+    (showBalance && balance ? money(balance) : balanceStatus(balance));
   const tight = Math.min(...cells.map(c => c.pct ?? Infinity));
   const danger = tight <= 15 || balanceLevel(balance) === 2 || (!balance && tight === Infinity);
   const warn = danger || tight <= 40 || balanceLevel(balance) === 1;
   item.color = warn ? new vscode.ThemeColor(danger ? 'editorError.foreground' : 'editorWarning.foreground') : undefined;
-  const icon = warn ? 'warning' : 'quotabar-' + provider;
-  item.text = `$(${icon}) ${providers[provider]?.tag || '配额'} ${values}`;
+  const icon = Object.hasOwn(providers, provider) ? 'quotabar-' + provider : 'warning';
+  item.text = `$(${icon}) ${providers[provider]?.tag || tr('Quota')} ${values}`;
+  item.accessibilityInformation = { label: accountTitle() + ' ' + values, role: 'button' };
   item.tooltip = buildTooltip(cells);
 }
 
@@ -587,6 +680,8 @@ async function refresh() {
   let tokens = null;
   try { tokens = sessionTokens(); } catch { /* 工作区日志不可用 */ }
   state = { ...result, updatedAt: Date.now(), tokens };
+  // 刷新可能更换账号，不能把显示授权带到新数据。
+  clearBalanceReveal();
   out.appendLine(`refresh[${state.provider}]: ${state.error || 'ok'}`);
   render();
 }
@@ -595,12 +690,25 @@ function activate(context) {
   out = vscode.window.createOutputChannel(displayName);
   item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 950);
   item.name = displayName;
-  item.command = REFRESH_COMMAND;
-  item.text = '$(sync~spin) 配额';
+  item.command = DETAILS_COMMAND;
+  item.text = '$(sync~spin) ' + tr('Quota');
+  item.tooltip = tr('Loading…');
   context.subscriptions.push(item, out,
-    vscode.commands.registerCommand(REFRESH_COMMAND, refresh),
+    vscode.commands.registerCommand(REFRESH_COMMAND, () => { resetPin(); return refresh(); }),
+    vscode.commands.registerCommand(DETAILS_COMMAND, toggleDetails),
+    vscode.commands.registerCommand('quotabar.dismiss', resetPin),
+    vscode.commands.registerCommand(BALANCE_COMMAND, toggleBalance),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (!event.affectsConfiguration(SHOW_BALANCE_SETTING)) return;
+      clearBalanceReveal();
+      balanceHidden = false;
+      render();
+    }),
     vscode.window.onDidChangeActiveColorTheme(render),
-    { dispose: () => clearInterval(timer) });
+    vscode.window.onDidChangeActiveTextEditor(resetPin),
+    vscode.window.onDidChangeTextEditorSelection(resetPin),
+    vscode.window.onDidChangeWindowState(({ focused }) => { if (!focused) resetPin(); }),
+    { dispose: () => { clearInterval(timer); clearBalanceReveal(); } });
   item.show();
   refresh();
   timer = setInterval(refresh, REFRESH_MS);
@@ -609,6 +717,8 @@ function activate(context) {
 function deactivate() {
   clearInterval(timer);
   item = null;
+  resetPin();
+  balanceHidden = false;
   revision++;
 }
 

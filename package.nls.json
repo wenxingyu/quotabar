@@ -1,0 +1,5 @@
+{
+  "description": "Monitor GLM and MiniMax quotas, DeepSeek balances, and Claude Code token usage, cache hit rate and generation speed in the VS Code status bar.",
+  "refresh": "Refresh Quota Now",
+  "showDeepSeekBalance": "Show DeepSeek amounts by default in the status bar and quota card. Turn this off to hide amounts in both places until you click the eye icon."
+}

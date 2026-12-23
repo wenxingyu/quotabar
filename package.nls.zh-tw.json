@@ -1,0 +1,5 @@
+{
+  "description": "在 VS Code 狀態列查看 GLM、MiniMax 方案剩餘額度和 DeepSeek 餘額，追蹤 Claude Code 工作階段的 Token 用量、快取命中率與生成速度。",
+  "refresh": "立即重新整理配額",
+  "showDeepSeekBalance": "預設在狀態列和配額卡片中顯示 DeepSeek 金額。關閉後兩處都會隱藏金額，按一下眼睛圖示可暫時查看。"
+}
