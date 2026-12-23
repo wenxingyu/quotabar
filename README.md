@@ -1,41 +1,37 @@
-# GLM Quota
+# QuotaBar
 
-在 VS Code 右下角查看 GLM、MiniMax 套餐余量或 DeepSeek 账户余额。鼠标悬停可查看明细和当前工作区最近一次 Claude Code 会话的用量。
-
-[下载 v0.3.10 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.3.10/glm-quota-statusbar-0.3.10.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
-
-## 实际效果
-
-以下截图来自 VS Code 中的 GLM Quota v0.3.10。上排是状态栏，下排是鼠标悬停时显示的卡片。点击卡片可查看大图。
+在 VS Code 右下角看一眼，便能知道套餐还剩多少、账户余额是否够用。将鼠标移到状态栏上，还能查看额度重置时间和当前工作区最近一次 Claude Code 会话的用量。
 
 | GLM / Z.AI | MiniMax | DeepSeek |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/glm-status.png" width="112" alt="GLM 状态栏，5 小时剩余 93%，每周剩余 57%"> | <img src="docs/screenshots/minimax-status.png" width="112" alt="MiniMax 状态栏，5 小时剩余 97%，每周剩余 91%"> | <img src="docs/screenshots/deepseek-status.png" width="112" alt="DeepSeek 状态栏，显示可用余额"> |
-| [<img src="docs/screenshots/glm.png" width="272" alt="GLM Coding Plan 的配额、重置时刻和倒计时">](docs/screenshots/glm.png) | [<img src="docs/screenshots/minimax.png" width="272" alt="MiniMax Token Plan 的配额、重置时刻和倒计时">](docs/screenshots/minimax.png) | [<img src="docs/screenshots/deepseek.png" width="272" alt="DeepSeek 账户的可用余额、充值余额和赠送余额">](docs/screenshots/deepseek.png) |
+| <img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/glm-status.png" width="112" alt="GLM 状态栏，5 小时剩余 93%，每周剩余 57%"> | <img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/minimax-status.png" width="112" alt="MiniMax 状态栏，5 小时剩余 97%，每周剩余 91%"> | <img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/deepseek-status.png" width="112" alt="DeepSeek 状态栏，显示可用余额"> |
+| [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/glm.png" width="272" alt="GLM Coding Plan 的配额、重置时刻和倒计时">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/glm.png) | [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/minimax.png" width="272" alt="MiniMax Token Plan 的配额、重置时刻和倒计时">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/minimax.png) | [<img src="https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/deepseek.png" width="272" alt="DeepSeek 账户的可用余额、充值余额和赠送余额">](https://raw.githubusercontent.com/wenxingyu/quotabar/12a1ab930dd725d124ea30f47b6dac5ea467f634/docs/screenshots/deepseek.png) |
 
-- **GLM 和 MiniMax** 从左到右显示 **5 小时剩余**和**每周剩余**。重置时刻后的倒计时与 glm-statusline 一致，例如 `12:21 重置 (1h40m)`。不足一分钟显示 `(<1m)`，到期后隐藏倒计时。GLM 国内站还可将鼠标移到卡片标题上查看账户余额。
-- **DeepSeek** 在状态栏显示可用余额，卡片右侧列出充值余额和赠送余额。
-- **会话统计** 来自当前工作区的 Claude Code 日志。截图使用空白窗口，因此这三项显示 `--`。额度用完时显示 `0%`。
+- **GLM 和 MiniMax** 的两个百分比从左到右分别表示 **5 小时剩余**和**每周剩余**。GLM 国内站用户还可以将鼠标移到卡片标题上查看余额。
+- **DeepSeek** 在状态栏显示可用余额，悬停可查看充值余额和赠送余额。
+- **会话统计** 来自当前工作区的 Claude Code 日志。截图中的空白窗口没有会话数据，因此这三项显示 `--`。
 
 ## 安装
 
-需要 VS Code 1.75 或更高版本。安装 VSIX 无需单独安装 Node.js 或 npm。
-
-1. 从上方链接下载 `glm-quota-statusbar-0.3.10.vsix`。私有仓库需要先登录有访问权限的 GitHub 账号。
-2. 在 VS Code 打开扩展面板，点击右上角的 **…**，选择 **从 VSIX 安装…**（Install from VSIX…），选中下载的文件。
-3. 如果 VS Code 提示重启扩展，点击 **Restart Extensions**。右下角出现配额或余额即表示查询成功。
-
-也可以在安装包所在目录执行以下命令。
+需要 VS Code 1.75 或更高版本。在扩展面板搜索 `@id:wenxingyu.quotabar`，确认发布者为 **WenXingyu**，点击「安装」。也可以在终端执行以下命令。
 
 ```sh
-code --install-extension ./glm-quota-statusbar-0.3.10.vsix
+code --install-extension wenxingyu.quotabar
 ```
 
-## 配置与使用
+如果已有 VSIX 文件，在扩展面板右上角选择「…」→「从 VSIX 安装…」，选择文件即可。
 
-已在 Claude Code 中配置下列服务商的用户，通常只需点击状态栏刷新。插件优先使用扩展进程可见的环境变量，配置文件默认是 `~/.claude/settings.json`，Windows 上对应 `%USERPROFILE%\.claude\settings.json`。
+## 快速上手
 
-如果设置了 `CLAUDE_CONFIG_DIR`，插件会从该目录读取 `settings.json` 和 `projects/` 会话日志。终端中单独启动的 Claude Code 会话传入的 `--settings` 不会自动同步给 VS Code 扩展进程。
+如果 Claude Code 已配置下表中的服务商，通常可以直接使用。单击状态栏即可刷新，悬停查看明细。也可以在命令面板执行 `QuotaBar: 立即刷新配额`。
+
+QuotaBar 通过 `ANTHROPIC_BASE_URL` 识别当前服务商。它优先读取 VS Code 扩展进程的环境变量，未设置时再读取 `~/.claude/settings.json` 的 `env` 对象。Windows 默认路径为 `%USERPROFILE%\.claude\settings.json`。
+
+| 服务商 | 支持的主机名 | 专用密钥 |
+| --- | --- | --- |
+| GLM | `bigmodel.cn`、`z.ai` 及其子域名 | `GLM_API_KEY` |
+| MiniMax | `minimaxi.com`、`minimax.cn`、`minimax.chat`、`minimax.io` 及其子域名 | `MINIMAX_API_KEY` |
+| DeepSeek | `api.deepseek.com` | `DEEPSEEK_API_KEY` |
 
 以 DeepSeek 为例，配置文件中需要有如下字段。如果已有配置，请合并到现有的 `env` 对象中，保留其他设置。示例中的密钥仅为占位符。
 
@@ -48,34 +44,17 @@ code --install-extension ./glm-quota-statusbar-0.3.10.vsix
 }
 ```
 
-插件采用 glm-statusline 的自动检测规则。每次刷新都优先使用扩展进程中的 `ANTHROPIC_BASE_URL`，未设置时再读取 `settings.json` 的 `env.ANTHROPIC_BASE_URL`。插件不扫描其他配置文件，也不会修改 Claude Code 的配置。
+如果设置了 `CLAUDE_CONFIG_DIR`，QuotaBar 会从该目录读取配置和会话日志。仅在终端中传给 Claude Code 的 `--settings` 参数不会自动同步到 VS Code。
 
-| 服务商 | 支持的主机名 | 专用密钥 |
-| --- | --- | --- |
-| GLM | `bigmodel.cn`、`z.ai` 及其子域名 | `GLM_API_KEY` |
-| MiniMax | `minimaxi.com`、`minimax.cn`、`minimax.chat`、`minimax.io` 及其子域名 | `MINIMAX_API_KEY` |
-| DeepSeek | `api.deepseek.com` | `DEEPSEEK_API_KEY` |
+## 刷新与预警
 
-- **刷新**：单击状态栏或卡片上的刷新图标，也可以在命令面板执行 `GLM: 立即刷新配额`。
-- **预警**：套餐按剩余较少的窗口判断，≤ 40% 提醒，≤ 15% 标红。人民币余额低于 ¥10 提醒，低于 ¥1 标红。
+- VS Code 启动完成后立即查询，此后每 60 秒刷新一次。点击状态栏或卡片中的刷新图标可立即查询。
+- 套餐按两个窗口中较低的剩余比例预警，剩余不超过 40% 时提醒，不超过 15% 时标红。人民币余额低于 ¥10 时提醒，低于 ¥1 时标红。
+- 重置时间按本地时区显示。例如 `12:21 重置 (1h40m)` 表示还需等待 1 小时 40 分钟。不足一分钟显示 `(<1m)`。
 
-## 工作原理
+## Claude Code 会话统计
 
-### 账户数据
-
-VS Code 启动完成后，插件立即查询一次，此后每 60 秒刷新。仅查询当前识别到的服务商。优先使用进程或配置文件中的专用密钥，再从 `ANTHROPIC_AUTH_TOKEN` 和 `ANTHROPIC_API_KEY` 中选择，优先采用进程新提供的值。地址缺失、协议或域名不受支持时跳过查询。切换服务商或国内外站点时，不复用其他站点的通用密钥。
-
-基础地址用于识别服务商和站点。插件通过 HTTPS 请求代码中指定的查询接口，单次请求超时设置为 8 秒。
-
-| 服务商 | 接口 | 处理方式 |
-| --- | --- | --- |
-| GLM / Z.AI | `/api/monitor/usage/quota/limit` | 用 100% 减去已用比例，按窗口分类。国内站另查 `bigmodel.cn` 的账户余额 |
-| MiniMax | `/v1/token_plan/remains` | 优先选择 `general`，读取接口提供的剩余百分比 |
-| DeepSeek | `/user/balance` | 读取总余额、充值和赠送金额，保留两位小数 |
-
-### 会话统计
-
-插件在本地查找当前工作区对应的 `~/.claude/projects/` 目录，选择最近修改的主会话 JSONL 文件，并合并该会话的子代理日志。多个工作区文件夹共用一张卡片，取其中最新的会话。日志内容不会随额度查询上传。
+QuotaBar 从当前工作区对应的 `~/.claude/projects/` 目录中读取最近修改的主会话 JSONL 文件，并合并该会话的子代理日志。打开多个工作区文件夹时，取其中最新的会话。
 
 | 指标 | 计算方法 |
 | --- | --- |
@@ -85,19 +64,27 @@ VS Code 启动完成后，插件立即查询一次，此后每 60 秒刷新。�
 
 单个日志超过 32 MiB 时只读取尾部，用 `~` 标记近似用量。切换账户后，会话统计仍来自当前工作区，可能包含其他服务商的用量。它不能用于核对某个账户的账单。
 
+## 隐私与网络请求
+
+- **密钥**仅用于向识别出的服务商发起 HTTPS 查询。QuotaBar 优先使用上表中的专用密钥，也支持 `ANTHROPIC_AUTH_TOKEN` 和 `ANTHROPIC_API_KEY`。它不会写入 Claude Code 配置、另存密钥或在输出频道打印密钥。
+- **会话日志**在运行扩展的机器上处理。QuotaBar 不上传会话内容、项目代码或用量统计，也不收集遥测数据。
+- **请求地址**由下表固定。`ANTHROPIC_BASE_URL` 只用于识别服务商和站点。地址无法识别或缺少密钥时跳过查询。
+
+| 服务商 | 查询地址 |
+| --- | --- |
+| GLM 国内站 | `open.bigmodel.cn/api/monitor/usage/quota/limit` 和 `bigmodel.cn/api/biz/account/query-customer-account-report` |
+| Z.AI | `api.z.ai/api/monitor/usage/quota/limit` |
+| MiniMax | `www.minimaxi.com/v1/token_plan/remains` 或 `www.minimax.io/v1/token_plan/remains` |
+| DeepSeek | `api.deepseek.com/user/balance` |
+
 ## 常见问题
 
 - **状态栏显示 `--`**：悬停查看原因。检查 VS Code 启动时继承的环境变量、`settings.json` 的 JSON 格式、`env` 中的地址和密钥。
 - **有余额但下方三项为空**：账户查询与本地日志统计相互独立。打开运行过 Claude Code 的项目，确认最近会话含有用量记录。缺少有效时间样本时，生成速度仍会显示 `--`。
-- **查看刷新记录**：打开 VS Code 的“输出”面板，在下拉列表选择 `GLM Quota`。反馈问题时请勿附上密钥或完整会话日志。
+- **查看刷新记录**：打开 VS Code 的“输出”面板，在下拉列表选择 `QuotaBar`。反馈问题时请勿附上密钥或完整会话日志。
 
-## 本地开发
+## 反馈与许可
 
-安装 Node.js 18 或更高版本后，在项目根目录运行以下命令。扩展使用 VS Code API 和 Node.js 内置模块，无需安装第三方运行依赖。
+欢迎在 [GitHub Issues](https://github.com/wenxingyu/quotabar/issues) 反馈问题。请先遮盖截图中的账户信息和密钥。
 
-```sh
-node --test extension.test.js
-code --new-window --extensionDevelopmentPath=. .
-```
-
-[extension.js](./extension.js) 包含配置读取、接口解析、会话统计和界面渲染。[extension.test.js](./extension.test.js) 使用模拟数据进行离线测试，无需真实密钥。
+QuotaBar 采用 MIT 许可证。状态栏字形来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，随包附有其 MIT 许可和图标来源说明。QuotaBar 是独立开发的扩展，各服务商品牌标识归相应权利人所有。

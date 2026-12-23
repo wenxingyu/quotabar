@@ -1,9 +1,42 @@
 {
-  "name": "glm-quota-statusbar",
-  "displayName": "GLM Quota",
-  "description": "在状态栏查看 GLM、MiniMax 配额和 DeepSeek 余额，自动识别服务商并统计会话用量",
-  "version": "0.3.10",
-  "publisher": "glm-local",
+  "name": "quotabar",
+  "displayName": "QuotaBar",
+  "description": "在 VS Code 状态栏查看 GLM、MiniMax 套餐余量和 DeepSeek 余额，追踪 Claude Code 会话的 Token 用量、缓存命中率与生成速度。",
+  "version": "1.0.0",
+  "publisher": "wenxingyu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wenxingyu/quotabar.git"
+  },
+  "homepage": "https://github.com/wenxingyu/quotabar#readme",
+  "bugs": {
+    "url": "https://github.com/wenxingyu/quotabar/issues"
+  },
+  "keywords": [
+    "AI", "quota", "status bar", "token usage", "Claude Code",
+    "GLM", "Z.AI", "MiniMax", "DeepSeek", "配额", "余额", "智谱"
+  ],
+  "galleryBanner": {
+    "color": "#202125",
+    "theme": "dark"
+  },
+  "scripts": {
+    "test": "node --test extension.test.js",
+    "package": "npm test && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --githubBranch main"
+  },
+  "files": [
+    "extension.js",
+    "LICENSE",
+    "CHANGELOG.md",
+    "assets/icon.png",
+    "assets/brands.ttf",
+    "assets/glm.png",
+    "assets/deepseek.png",
+    "assets/minimax.png",
+    "assets/LICENSE-lobe-icons.txt",
+    "assets/SOURCES.md"
+  ],
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -17,26 +50,27 @@
   "contributes": {
     "commands": [
       {
-        "command": "glm-quota.refresh",
-        "title": "GLM: 立即刷新配额"
+        "command": "quotabar.refresh",
+        "category": "QuotaBar",
+        "title": "立即刷新配额"
       }
     ],
     "icons": {
-      "glm-quota-glm": {
+      "quotabar-glm": {
         "description": "GLM logo",
         "default": {
           "fontPath": "./assets/brands.ttf",
           "fontCharacter": "\\EA01"
         }
       },
-      "glm-quota-deepseek": {
+      "quotabar-deepseek": {
         "description": "DeepSeek logo",
         "default": {
           "fontPath": "./assets/brands.ttf",
           "fontCharacter": "\\EA02"
         }
       },
-      "glm-quota-minimax": {
+      "quotabar-minimax": {
         "description": "MiniMax logo",
         "default": {
           "fontPath": "./assets/brands.ttf",

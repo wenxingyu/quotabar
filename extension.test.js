@@ -16,6 +16,11 @@ function fixture(kind = 2) {
   const source = fs.readFileSync(require.resolve('./extension.js'), 'utf8');
   return vm.runInNewContext(source + `
     ({
+      activateMock(context) {
+        loadSettingsEnv = () => ({});
+        activate(context);
+      },
+      deactivate, vscode,
       parsePlan, parseMiniMax, parseDeepSeek,
       resolveAccount, claudeDir, fmtReset,
       queryMock(env, fn, current = {}) {
@@ -32,9 +37,37 @@ function fixture(kind = 2) {
       }
     })`, {
     require: id => id === 'vscode' ? vscode : require(id),
-    module: {}, process: { env: {} }, __dirname, URL,
+    module: {}, process: { env: {} }, __dirname, URL, setInterval, clearInterval,
   });
 }
+
+test('QuotaBar 的刷新命令、状态栏、输出频道与扩展清单一致', async (t) => {
+  const manifest = require('./package.json');
+  const { vscode, activateMock, deactivate } = fixture();
+  const item = { show() {} };
+  let outputName, command, refresh;
+  Object.assign(vscode.window, {
+    createOutputChannel(name) { outputName = name; return { appendLine() {} }; },
+    createStatusBarItem() { return item; },
+    onDidChangeActiveColorTheme() {},
+  });
+  vscode.commands = { registerCommand(id, fn) { command = id; refresh = fn; } };
+  vscode.workspace = { workspaceFolders: [] };
+  vscode.StatusBarAlignment = { Right: 2 };
+  t.after(deactivate);
+  activateMock({ subscriptions: [] });
+  await refresh();
+  assert.equal(`${manifest.publisher}.${manifest.name}`, 'wenxingyu.quotabar');
+  assert.equal(outputName, 'QuotaBar');
+  assert.equal(item.name, manifest.displayName);
+  assert.equal(command, manifest.contributes.commands[0].command);
+  assert.equal(item.command, command);
+  assert.deepEqual([...item.tooltip.isTrusted.enabledCommands], [command]);
+  assert.ok(item.tooltip.value.includes(`href="command:${command}"`));
+  for (const provider of ['glm', 'minimax', 'deepseek']) {
+    assert.ok(manifest.contributes.icons[`quotabar-${provider}`]);
+  }
+});
 
 function demo(kind) {
   const f = fixture(kind);
@@ -48,7 +81,7 @@ function demo(kind) {
 test('双栏与会话统计跟随主题', () => {
   for (const kind of [1, 2]) {
     const item = demo(kind);
-    assert.equal(item.text, '$(glm-quota-glm) GLM 47% · 59%');
+    assert.equal(item.text, '$(quotabar-glm) GLM 47% · 59%');
     const md = decodeURIComponent(item.tooltip.value.replace(/src="data:image\/svg\+xml,([^"]+)"/g, (_, svg) => svg).replace(/%(?![0-9A-Fa-f]{2})/g, '%25'));
     assert.match(md, /27 tok\/s/);
     assert.match(md, /17.8M/);
@@ -118,7 +151,7 @@ test('标题和图标共用中线，刷新按钮独立可点击', () => {
     assert.match(header, /<text x="27" y="18" font-size="13" font-weight="700"/);
     assert.doesNotMatch(header, /dominant-baseline/);
     if (provider === 'glm') assert.match(header, />GLM Coding Plan MAX<\/text>/);
-    assert.match(md, /^<div><img [^>]+> <a href="command:glm-quota\.refresh" title="立即刷新">\$\(refresh\)<\/a><\/div>\n<div><img /);
+    assert.match(md, /^<div><img [^>]+> <a href="command:quotabar\.refresh" title="立即刷新">\$\(refresh\)<\/a><\/div>\n<div><img /);
   }
 });
 
@@ -216,7 +249,7 @@ test('缺失数据保留完整双栏和三项统计，0% 仍显示', () => {
 
 test('DeepSeek 明细、人民币预警阈值和缺失占位', () => {
   const f = fixture();
-  for (const [n, icon] of [[0.99,'warning'], [1,'warning'], [9.99,'warning'], [10,'glm-quota-deepseek']]) {
+  for (const [n, icon] of [[0.99,'warning'], [1,'warning'], [9.99,'warning'], [10,'quotabar-deepseek']]) {
     const balances = f.parseDeepSeek({ balance_infos: [{ currency: 'CNY', total_balance: n, topped_up_balance: n, granted_balance: '0' }] });
     const item = f.draw('deepseek', { balances });
     assert.equal(item.text, '$(' + icon + ') DS ¥' + n.toFixed(2));

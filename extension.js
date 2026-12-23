@@ -1,4 +1,4 @@
-// GLM / DeepSeek / MiniMax 配额状态栏：按进程环境或 settings.json 的 ANTHROPIC_BASE_URL 自动识别服务商，
+// QuotaBar 按进程环境或 settings.json 的 ANTHROPIC_BASE_URL 自动识别服务商，
 // 60s 轮询，悬停显示双栏配额明细卡片。接口与解析逻辑同 ~/.claude/glm-statusline/*.mjs。
 const vscode = require('vscode');
 const https = require('https');
@@ -6,7 +6,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { displayName, version } = require('./package.json');
 
+const REFRESH_COMMAND = 'quotabar.refresh';
 const REFRESH_MS = 60 * 1000;
 const TIMEOUT_MS = 8000;
 
@@ -85,7 +87,7 @@ function resolveAccount(settings, current) {
 function getJson(url, headers) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'glm-quota-vscode/0.2', ...headers },
+      headers: { Accept: 'application/json', 'User-Agent': `${displayName}/${version}`, ...headers },
       timeout: TIMEOUT_MS,
     }, (res) => {
       let data = '';
@@ -537,7 +539,7 @@ function headerImage(provider, title, balance, fg) {
 
 function buildTooltip(cells) {
   const md = new vscode.MarkdownString();
-  md.isTrusted = { enabledCommands: ['glm-quota.refresh'] };
+  md.isTrusted = { enabledCommands: [REFRESH_COMMAND] };
   md.supportHtml = true;
   md.supportThemeIcons = true;
   const { provider, data, error } = state;
@@ -550,7 +552,7 @@ function buildTooltip(cells) {
   const fg = light ? '#18202b' : '#f3f5f8';
   // 两行使用 div 消除 Markdown 段距，标题下的分隔线由图表统一绘制。
   const header = headerImage(provider, title + suffix, data?.balance, fg);
-  md.appendMarkdown(`<div>${header} <a href="command:glm-quota.refresh" title="立即刷新">$(refresh)</a></div>\n`);
+  md.appendMarkdown(`<div>${header} <a href="command:${REFRESH_COMMAND}" title="立即刷新">$(refresh)</a></div>\n`);
   const rows = [];
   if (provider === 'glm' || provider === 'minimax') rows.push({ cells, paddingTop: 6 });
   if (provider === 'deepseek') {
@@ -572,7 +574,7 @@ function render() {
   const danger = tight <= 15 || balanceLevel(balance) === 2 || (!balance && tight === Infinity);
   const warn = danger || tight <= 40 || balanceLevel(balance) === 1;
   item.color = warn ? new vscode.ThemeColor(danger ? 'editorError.foreground' : 'editorWarning.foreground') : undefined;
-  const icon = warn ? 'warning' : 'glm-quota-' + provider;
+  const icon = warn ? 'warning' : 'quotabar-' + provider;
   item.text = `$(${icon}) ${providers[provider]?.tag || '配额'} ${values}`;
   item.tooltip = buildTooltip(cells);
 }
@@ -590,13 +592,13 @@ async function refresh() {
 }
 
 function activate(context) {
-  out = vscode.window.createOutputChannel('GLM Quota');
+  out = vscode.window.createOutputChannel(displayName);
   item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 950);
-  item.name = '配额状态';
-  item.command = 'glm-quota.refresh';
+  item.name = displayName;
+  item.command = REFRESH_COMMAND;
   item.text = '$(sync~spin) 配额';
   context.subscriptions.push(item, out,
-    vscode.commands.registerCommand('glm-quota.refresh', refresh),
+    vscode.commands.registerCommand(REFRESH_COMMAND, refresh),
     vscode.window.onDidChangeActiveColorTheme(render),
     { dispose: () => clearInterval(timer) });
   item.show();

@@ -1,17 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <defs>
-    <linearGradient id="tile" x2=".8" y2="1">
-      <stop stop-color="#203967"/><stop offset="1" stop-color="#090e26"/>
-    </linearGradient>
-    <linearGradient id="ring" x1="0" y1="1" x2=".95" y2=".2">
-      <stop stop-color="#8177ff"/><stop offset=".5" stop-color="#308fff"/><stop offset="1" stop-color="#32f1da"/>
-    </linearGradient>
-  </defs>
-  <rect x="5" y="5" width="246" height="246" rx="60" fill="url(#tile)" stroke="#4563a0" stroke-width="3"/>
-  <g fill="none" stroke-width="24" stroke-linecap="round">
-    <path stroke="#34496b" d="M184 184a79.2 79.2 0 0 0 13-93"/>
-    <path stroke="url(#ring)" d="M128 207a79 79 0 1 1 48-142"/>
-    <path stroke="#66efde" d="m162 162 43 43"/>
-    <path stroke="#fff" stroke-width="16" stroke-linejoin="round" d="M79 133h23l15-34 20 54 13-27h25"/>
+  <title>QuotaBar</title>
+  <rect x="4" y="4" width="248" height="248" rx="52" fill="#FFCA45"/>
+  <g fill="none" stroke-width="37">
+    <path stroke="#202125" d="M188 130A67 67 0 1 1 114 56"/>
+    <path stroke="#FFF9E7" d="M128 56A67 67 0 0 1 188 116"/>
   </g>
+  <path fill="#202125" d="M113 139h45l59 69h-46z"/>
 </svg>
