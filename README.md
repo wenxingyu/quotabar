@@ -2,7 +2,7 @@
 
 在 VS Code 右下角查看 GLM、MiniMax 套餐余量或 DeepSeek 账户余额。鼠标悬停可查看明细和当前工作区最近一次 Claude Code 会话的用量。
 
-[下载 v0.3.2 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.3.2/glm-quota-statusbar-0.3.2.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
+[下载 v0.3.10 安装包](https://github.com/wenxingyu/vscode-glm-statusbar/releases/download/v0.3.10/glm-quota-statusbar-0.3.10.vsix) · [查看所有版本](https://github.com/wenxingyu/vscode-glm-statusbar/releases)
 
 ## 实际效果
 
@@ -21,14 +21,14 @@
 
 需要 VS Code 1.75 或更高版本。安装 VSIX 无需单独安装 Node.js 或 npm。
 
-1. 从上方链接下载 `glm-quota-statusbar-0.3.2.vsix`。私有仓库需要先登录有访问权限的 GitHub 账号。
+1. 从上方链接下载 `glm-quota-statusbar-0.3.10.vsix`。私有仓库需要先登录有访问权限的 GitHub 账号。
 2. 在 VS Code 打开扩展面板，点击右上角的 **…**，选择 **从 VSIX 安装…**（Install from VSIX…），选中下载的文件。
 3. 如果 VS Code 提示重启扩展，点击 **Restart Extensions**。右下角出现配额或余额即表示查询成功。
 
 也可以在安装包所在目录执行以下命令。
 
 ```sh
-code --install-extension ./glm-quota-statusbar-0.3.2.vsix
+code --install-extension ./glm-quota-statusbar-0.3.10.vsix
 ```
 
 ## 配置与使用
