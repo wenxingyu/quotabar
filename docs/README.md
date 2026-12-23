@@ -24,11 +24,11 @@ code --new-window --extensionDevelopmentPath=. .
 
 根目录的 [README](../README.md) 同时用于市场详情页。截图链接指向公开仓库的固定提交。更新截图时请同步更新 README 中的链接，并检查图片可以匿名访问。
 
-## 发布到 VS Code Marketplace
+## 发布新版本
 
 打开 [Publish QuotaBar](https://github.com/wenxingyu/quotabar/actions/workflows/publish.yml)，选择 **Run workflow** 和 `main` 分支。普通推送不会触发发布。
 
-- **仅验证**　版本号留空。工作流运行测试、打包并验证微软的 OIDC 授权，不会上传到市场。可在运行页面下载保留 7 天的 VSIX。
-- **正式发布**　先在 `main` 更新 `package.json` 的版本和 `CHANGELOG.md`，再输入相同的新版本号（不带 v）运行工作流。发布完成后在[市场页面](https://marketplace.visualstudio.com/items?itemName=wenxingyu.quotabar)核对版本。
+- **仅验证**　版本号留空。工作流运行测试、打包并验证微软的 OIDC 授权，不会上传到市场或创建 GitHub Release。可在运行页面下载保留 7 天的 VSIX。
+- **正式发布**　先在 `main` 更新 `package.json` 的版本和 `CHANGELOG.md`，再输入相同的新版本号（不带 v）运行工作流。工作流会先把测试过的 VSIX 发布到 VS Code Marketplace，成功后在该提交创建 `v<版本号>` 标签和 `QuotaBar v<版本号>` GitHub Release，附上同一份 VSIX，并用 `CHANGELOG.md` 对应条目生成更新说明。发布完成后在[市场页面](https://marketplace.visualstudio.com/items?itemName=wenxingyu.quotabar)和 [Releases 页面](https://github.com/wenxingyu/quotabar/releases)核对版本。
 
-发布任务使用仅允许 `main` 分支的 GitHub 环境 `marketplace`，通过 Trusted Publishing 获取短期凭据，无需保存 PAT。若更改仓库、工作流文件名或环境名称，需同步修改[发布者后台](https://marketplace.visualstudio.com/manage/publishers/wenxingyu)的信任策略。升级 vsce 时请同时验证打包和身份验证步骤。
+Marketplace 发布任务使用仅允许 `main` 分支的 GitHub 环境 `marketplace`，通过 Trusted Publishing 获取短期凭据；GitHub Release 任务使用工作流内置的 `GITHUB_TOKEN`。两者都无需保存 PAT。若更改仓库、工作流文件名或环境名称，需同步修改[发布者后台](https://marketplace.visualstudio.com/manage/publishers/wenxingyu)的信任策略。升级 vsce 时请同时验证打包和身份验证步骤。

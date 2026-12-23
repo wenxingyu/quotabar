@@ -74,3 +74,56 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: ./node_modules/.bin/vsce publish --oidc --packagePath "quotabar-$VERSION.vsix"
+
+  release:
+    needs: marketplace
+    if: inputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: quotabar-vsix
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const version = process.env.VERSION;
+          assert.equal(version, require('./package.json').version);
+          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n');
+          const marker = `## ${version}\n`;
+          const start = changelog.indexOf(marker);
+          assert.notEqual(start, -1, `CHANGELOG.md is missing ${version}`);
+          const rest = changelog.slice(start + marker.length);
+          const end = rest.search(/\n## /);
+          const changes = (end === -1 ? rest : rest.slice(0, end)).trim();
+          assert.ok(changes, `CHANGELOG.md has no changes for ${version}`);
+          const notes = [
+            '## 更新内容',
+            '',
+            changes,
+            '',
+            '## 安装',
+            '',
+            `需要 VS Code 1.75 或更高版本。在扩展面板搜索 \`QuotaBar\`，在终端运行 \`code --install-extension wenxingyu.quotabar\`，或下载下方的 \`quotabar-${version}.vsix\` 离线安装。`,
+            '',
+            '升级后如果仍显示旧版，请在命令面板执行 `Developer: Reload Window`（开发人员: 重新加载窗口）。',
+            '',
+          ].join('\n');
+          fs.writeFileSync('release-notes.md', notes);
+          NODE
+          gh release create "v$VERSION" "quotabar-$VERSION.vsix" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "QuotaBar v$VERSION" \
+            --notes-file release-notes.md \
+            --latest
